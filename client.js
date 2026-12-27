@@ -192,8 +192,8 @@ function update(dt){
     const maxSpeed=n.companion?150:34;
     const desired=dist>12?Math.min(maxSpeed,dist*(n.companion?2.6:.75)):0;
     const blend=1-Math.exp(-(n.companion?6:2.2)*dt);
-    n.vx+=(dist>1?dx/dist*desired:0-n.vx)*blend;
-    n.vy+=(dist>1?dy/dist*desired:0-n.vy)*blend;
+    n.vx+=((dist>1?dx/dist*desired:0)-n.vx)*blend;
+    n.vy+=((dist>1?dy/dist*desired:0)-n.vy)*blend;
     n.x+=n.vx*dt;n.y+=n.vy*dt;
   });
   state.carX+=Math.sin(.22)*dt*4;state.trainT+=dt;state.npcT+=dt*5;state.jump=Math.max(0,state.jump-dt*100);
