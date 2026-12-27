@@ -124,19 +124,20 @@ function initKuze3D(){
 }
 function render3DAvatar(){
   if(!avatarReady||!avatarRenderer||!avatarRoot)return false;
-  const p=project(state.x,state.y,state.jump);
+  const p=project(state.x,state.y,Math.min(state.jump,12));
   avatarRoot.visible=!state.car&&state.cam!==1;
   if(avatarRoot.visible){
-    avatarRoot.position.set(p.x-width/2,height/2-p.y,0);
-    avatarRoot.rotation.z=state.cam===2?0:-state.angle*.32;
-    const moving=Math.min(1,(Math.abs(state.vx)+Math.abs(state.vy))/55);
-    walkClock+=.045+moving*.22;
-    const swing=Math.sin(walkClock)*.48*moving;
+    // Keep the feet on the projected ground point; turn around the upright Y axis.
+    avatarRoot.position.set(p.x-width/2,height/2-p.y+19,0);
+    avatarRoot.rotation.set(0,-state.angle,0);
+    const moving=Math.min(1,Math.hypot(state.vx,state.vy)/48);
+    walkClock+=Math.min(.12,Math.hypot(state.vx,state.vy)*.0009);
+    const swing=Math.sin(walkClock*2.4)*.52*moving;
     const a=avatarRoot.userData;
-    a.legL.rotation.x=swing;a.legR.rotation.x=-swing;
-    a.armL.rotation.x=-swing*.72;a.armR.rotation.x=swing*.72;
-    const bounce=Math.abs(Math.sin(walkClock))*1.2*moving;
-    avatarRoot.position.y+=bounce;
+    a.legL.rotation.set(0,0,swing);
+    a.legR.rotation.set(0,0,-swing);
+    a.armL.rotation.set(0,0,-swing*.72);
+    a.armR.rotation.set(0,0,swing*.72);
   }
   avatarRenderer.render(avatarScene,avatarCamera);
   return true;
@@ -150,10 +151,10 @@ function resizeAvatar3D(){
 }
 initKuze3D();
 
-function drawKuze(){const p=project(state.x,state.y,state.jump);ctx.save();ctx.translate(p.x,p.y);if(state.cam===1){ctx.restore();return;}ctx.rotate(state.angle);ctx.fillStyle='#03060c99';ctx.beginPath();ctx.ellipse(0,0,12,5,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#151b28';ctx.fillRect(-8,-21,6,21);ctx.fillRect(2,-21,6,21);ctx.fillStyle='#d92b48';ctx.fillRect(-8,-8,6,3);ctx.fillRect(2,-8,6,3);ctx.fillStyle='#101827';ctx.fillRect(-10,-36,20,18);ctx.fillStyle='#e92f4d';ctx.fillRect(-10,-34,3,14);ctx.fillRect(7,-34,3,14);ctx.fillStyle='#f0d5c7';ctx.beginPath();ctx.arc(0,-41,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#dce7f2';for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(-7+i*2,-45);ctx.lineTo(-9+i*2,-56-(i%3)*3);ctx.lineTo(-2+i*2,-47);ctx.fill();}ctx.fillStyle='#f22c4a';ctx.fillRect(-5,-42,3,2);ctx.fillRect(2,-42,3,2);ctx.restore();}
+function drawKuze(){const p=project(state.x,state.y,state.jump);ctx.save();ctx.translate(p.x,p.y);if(state.cam===1){ctx.restore();return;}ctx.fillStyle='#03060c99';ctx.beginPath();ctx.ellipse(0,0,12,5,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#151b28';ctx.fillRect(-8,-21,6,21);ctx.fillRect(2,-21,6,21);ctx.fillStyle='#d92b48';ctx.fillRect(-8,-8,6,3);ctx.fillRect(2,-8,6,3);ctx.fillStyle='#101827';ctx.fillRect(-10,-36,20,18);ctx.fillStyle='#e92f4d';ctx.fillRect(-10,-34,3,14);ctx.fillRect(7,-34,3,14);ctx.fillStyle='#f0d5c7';ctx.beginPath();ctx.arc(0,-41,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#dce7f2';for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(-7+i*2,-45);ctx.lineTo(-9+i*2,-56-(i%3)*3);ctx.lineTo(-2+i*2,-47);ctx.fill();}ctx.fillStyle='#f22c4a';ctx.fillRect(-5,-42,3,2);ctx.fillRect(2,-42,3,2);ctx.restore();}
 function drawFirstPerson(){if(state.cam!==1)return;const g=ctx.createLinearGradient(0,height*.5,0,height);g.addColorStop(0,'#101a2b00');g.addColorStop(1,'#080d18cc');ctx.fillStyle=g;ctx.fillRect(0,height*.48,width,height*.52);ctx.fillStyle='#101827';ctx.beginPath();ctx.moveTo(width*.35,height);ctx.lineTo(width*.42,height*.72);ctx.lineTo(width*.58,height*.72);ctx.lineTo(width*.66,height);ctx.fill();ctx.fillStyle='#e8d5c8';ctx.fillRect(width*.46,height*.72,width*.08,height*.13);}
 function drawSecondPerson(){if(state.cam!==2||state.car)return;const p=project(state.x,state.y);ctx.save();ctx.translate(p.x,p.y-24);ctx.fillStyle='#111827';ctx.fillRect(-10,-18,20,22);ctx.fillStyle='#e8edf5';ctx.beginPath();ctx.arc(0,-25,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ff304b';ctx.fillRect(-5,-27,3,2);ctx.fillRect(2,-27,3,2);ctx.restore();}
-function drawWorld(){drawGround();drawCity();drawTrain();drawShop();drawMissionMarker();const near=[];for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){const x=(Math.floor(state.x/roadGap)+i)*roadGap+25,y=(Math.floor(state.y/roadGap)+j)*roadGap+25;if(hash(i,j)%3===0)near.push([x,y]);}near.forEach(v=>drawTree(v[0],v[1]));worldNpcs.forEach((n,i)=>drawNpc(n.x,n.y,i,n.companion));for(let i=0;i<7;i++){const x=state.carX+Math.sin(i*1.8)*270,y=state.carY+Math.cos(i*2.1)*300;drawCar(x,y,['#d62e4a','#d7e1e9','#e0a74b'][i%3],i*.2,.8);}drawCar(state.carX,state.carY,'#e62e4d',0,1.05);if(!state.car&&!avatarReady)drawKuze();else if(state.car){const p=project(state.x,state.y);drawCar(state.x,state.y,'#f23c57',state.angle,1.18);}if(!avatarReady)drawSecondPerson();drawFirstPerson();}
+function drawWorld(){drawGround();drawCity();drawTrain();drawShop();drawMissionMarker();const near=[];for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){const x=(Math.floor(state.x/roadGap)+i)*roadGap+25,y=(Math.floor(state.y/roadGap)+j)*roadGap+25;if(hash(i,j)%3===0)near.push([x,y]);}near.forEach(v=>drawTree(v[0],v[1]));if(avatarReady&&!state.car&&state.cam!==1){const foot=project(state.x,state.y,0);ctx.fillStyle='#05091388';ctx.beginPath();ctx.ellipse(foot.x,foot.y,12,4,0,0,Math.PI*2);ctx.fill();}worldNpcs.forEach((n,i)=>drawNpc(n.x,n.y,i,n.companion));for(let i=0;i<7;i++){const x=state.carX+Math.sin(i*1.8)*270,y=state.carY+Math.cos(i*2.1)*300;drawCar(x,y,['#d62e4a','#d7e1e9','#e0a74b'][i%3],i*.2,.8);}drawCar(state.carX,state.carY,'#e62e4d',0,1.05);if(!state.car&&!avatarReady)drawKuze();else if(state.car){const p=project(state.x,state.y);drawCar(state.x,state.y,'#f23c57',state.angle,1.18);}if(!avatarReady)drawSecondPerson();drawFirstPerson();}
 function drawMap(){mapCtx.clearRect(0,0,220,220);mapCtx.fillStyle='#111c2b';mapCtx.fillRect(0,0,220,220);mapCtx.strokeStyle='#52647b';mapCtx.lineWidth=9;for(let i=0;i<220;i+=58){mapCtx.beginPath();mapCtx.moveTo(i,0);mapCtx.lineTo(i,220);mapCtx.stroke();mapCtx.beginPath();mapCtx.moveTo(0,i);mapCtx.lineTo(220,i);mapCtx.stroke();}mapCtx.fillStyle='#ff405d';mapCtx.beginPath();mapCtx.arc(110,110,6,0,Math.PI*2);mapCtx.fill();mapCtx.save();mapCtx.translate(110,110);mapCtx.rotate(state.angle);mapCtx.fillStyle='#fff';mapCtx.beginPath();mapCtx.moveTo(0,-17);mapCtx.lineTo(-8,8);mapCtx.lineTo(0,4);mapCtx.lineTo(8,8);mapCtx.closePath();mapCtx.fill();mapCtx.restore();mapCtx.fillStyle='#49e6f5';mapCtx.beginPath();mapCtx.arc(155,66,5,0,Math.PI*2);mapCtx.fill();}
 function update(dt){
   const forward=(keys.has('KeyW')||keys.has('ArrowUp')?-1:0)+(keys.has('KeyS')||keys.has('ArrowDown')?1:0);
@@ -176,13 +177,23 @@ function update(dt){
   state.x=clamp(state.x,-2600,2600);state.y=clamp(state.y,-2600,2600);
   // The companion trails behind the player with smooth ground-plane steering.
   worldNpcs.forEach((n,i)=>{
+    n.phase+=dt*(n.companion?1.4:.32);
     let tx,ty;
-    if(n.companion){tx=state.x-Math.sin(state.angle)*78;ty=state.y+Math.cos(state.angle)*78;}
-    else{n.phase+=dt*.32;tx=n.x+Math.sin(n.phase)*12;ty=n.y+Math.cos(n.phase*.8)*12;}
+    if(n.companion){
+      tx=state.x-Math.sin(state.angle)*82;
+      ty=state.y+Math.cos(state.angle)*82;
+    }else{
+      const orbit=170+(i%3)*48,phase=n.phase+i*2.1;
+      tx=state.x+Math.cos(phase)*orbit;
+      ty=state.y+Math.sin(phase)*orbit*.72;
+      if(Math.hypot(n.x-state.x,n.y-state.y)>560){n.x=tx;n.y=ty;n.vx=0;n.vy=0;}
+    }
     const dx=tx-n.x,dy=ty-n.y,dist=Math.hypot(dx,dy);
-    if(n.companion&&dist>8){const speed=Math.min(118,dist*2.4);n.vx+=(dx/Math.max(1,dist)*speed-n.vx)*(1-Math.exp(-5*dt));n.vy+=(dy/Math.max(1,dist)*speed-n.vy)*(1-Math.exp(-5*dt));}
-    else if(!n.companion){n.vx+=(Math.sin(n.phase)*9-n.vx)*(1-Math.exp(-1.5*dt));n.vy+=(Math.cos(n.phase*.8)*9-n.vy)*(1-Math.exp(-1.5*dt));}
-    else{n.vx*=.8;n.vy*=.8;}
+    const maxSpeed=n.companion?150:34;
+    const desired=dist>12?Math.min(maxSpeed,dist*(n.companion?2.6:.75)):0;
+    const blend=1-Math.exp(-(n.companion?6:2.2)*dt);
+    n.vx+=(dist>1?dx/dist*desired:0-n.vx)*blend;
+    n.vy+=(dist>1?dy/dist*desired:0-n.vy)*blend;
     n.x+=n.vx*dt;n.y+=n.vy*dt;
   });
   state.carX+=Math.sin(.22)*dt*4;state.trainT+=dt;state.npcT+=dt*5;state.jump=Math.max(0,state.jump-dt*100);
