@@ -178,7 +178,7 @@ function update(dt){
   worldNpcs.forEach((n,i)=>{
     let tx,ty;
     if(n.companion){tx=state.x-Math.sin(state.angle)*78;ty=state.y+Math.cos(state.angle)*78;}
-    else{n.phase+=dt*.32;tx+=0;tx=n.x+Math.sin(n.phase)*12;ty=n.y+Math.cos(n.phase*.8)*12;}
+    else{n.phase+=dt*.32;tx=n.x+Math.sin(n.phase)*12;ty=n.y+Math.cos(n.phase*.8)*12;}
     const dx=tx-n.x,dy=ty-n.y,dist=Math.hypot(dx,dy);
     if(n.companion&&dist>8){const speed=Math.min(118,dist*2.4);n.vx+=(dx/Math.max(1,dist)*speed-n.vx)*(1-Math.exp(-5*dt));n.vy+=(dy/Math.max(1,dist)*speed-n.vy)*(1-Math.exp(-5*dt));}
     else if(!n.companion){n.vx+=(Math.sin(n.phase)*9-n.vx)*(1-Math.exp(-1.5*dt));n.vy+=(Math.cos(n.phase*.8)*9-n.vy)*(1-Math.exp(-1.5*dt));}
