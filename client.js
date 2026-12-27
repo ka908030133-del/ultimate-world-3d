@@ -37,10 +37,11 @@ function saveGame(){
 loadSave();
 
 // World NPCs have stable world coordinates; one companion follows KUZE.
-const worldNpcs=Array.from({length:9},(_,i)=>({
-  x:(i-4)*92+120,y:((i%3)-1)*115-170,
-  vx:0,vy:0,phase:i*1.37,companion:i===0
-}));
+const worldNpcs=Array.from({length:12},(_,i)=>{
+  const homeX=((i%4)-1.5)*175+90;
+  const homeY=(Math.floor(i/4)-1)*190-80;
+  return {x:homeX,y:homeY,homeX,homeY,vx:0,vy:0,phase:i*1.37,companion:false};
+});
 const keys = new Set();
 const touch = { x: 0, y: 0, active: false, sprint: false };
 let last = 0, width = 0, height = 0, dpr = 1, gameReady = false;
@@ -55,7 +56,7 @@ function poly(points,fill,stroke=null,lw=1){ctx.beginPath();points.forEach((p,i)
 function box3(x,y,w,d,h,base,detail){const p=[project(x,y),project(x+w,y),project(x+w,y+d),project(x,y+d)];const top=p.map(v=>({x:v.x,y:v.y-h}));poly([p[0],p[1],top[1],top[0]],detail||'#26364b');poly([p[1],p[2],top[2],top[1]],base);poly(top,'#33465d','#71839a55');const win='#7ce8f0';for(let i=0;i<Math.min(5,Math.floor(h/16));i++){const z=(i+1)*h/(Math.floor(h/16)+1);for(let j=0;j<2;j++){const a=project(x+w*.25+j*w*.38,y,z);ctx.fillStyle=state.time==='night'?(hash(x+i,y+j)%3?'#5a9eb2':'#ffbd68'):'#9dcbd0';ctx.fillRect(a.x-2,a.y-2,4,5);}}}
 function roadLine(x1,y1,x2,y2){const a=project(x1,y1,0),b=project(x2,y2,0);ctx.strokeStyle='#e9dca1aa';ctx.lineWidth=2;ctx.setLineDash([13,13]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);}
 function drawGround(){const sky=ctx.createLinearGradient(0,0,0,height);if(state.time==='day'){sky.addColorStop(0,'#5a9bc2');sky.addColorStop(1,'#d0a77c');}else if(state.time==='sunset'){sky.addColorStop(0,'#4b426f');sky.addColorStop(1,'#e47b5b');}else{sky.addColorStop(0,'#080f25');sky.addColorStop(1,'#18233c');}ctx.fillStyle=sky;ctx.fillRect(0,0,width,height);const horizon=height*.46;ctx.fillStyle=state.time==='night'?'#121d30':'#596f77';ctx.fillRect(0,horizon,width,height-horizon);for(let i=-7;i<=7;i++){const x=state.x+i*roadGap;const a=project(x,-1800),b=project(x,1800);ctx.strokeStyle='#263446';ctx.lineWidth=22;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();roadLine(x,-1800,x,1800);}for(let j=-7;j<=7;j++){const y=state.y+j*roadGap;const a=project(-1800,y),b=project(1800,y);ctx.strokeStyle='#263446';ctx.lineWidth=22;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();roadLine(-1800,y,1800,y);} }
-function drawCity(){const bx=Math.floor(state.x/roadGap),by=Math.floor(state.y/roadGap);for(let gx=bx-4;gx<=bx+4;gx++)for(let gy=by-4;gy<=by+4;gy++){const seed=hash(gx,gy);const x=gx*roadGap+55,y=gy*roadGap+55;const w=120+(seed%65),d=115+((seed>>>7)%70),h=70+((seed>>>13)%190);const hue=['#26384f','#263448','#3a314d','#273e48'][seed%4];box3(x,y,w,d,h,hue, '#1a2638');if(seed%4===0){const p=project(x+w*.5,y+d*.5,h+8);ctx.fillStyle='#ff3657';ctx.shadowColor='#ff3657';ctx.shadowBlur=12;ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}if(seed%3===0){const p=project(x-14,y+d*.5);ctx.fillStyle='#1b2733';ctx.fillRect(p.x-2,p.y-12,4,12);ctx.fillStyle='#f7c76b';ctx.fillRect(p.x-4,p.y-15,8,4);}}}
+function drawCity(){const bx=Math.floor(state.x/roadGap),by=Math.floor(state.y/roadGap);for(let gx=bx-4;gx<=bx+4;gx++)for(let gy=by-4;gy<=by+4;gy++){const seed=hash(gx,gy);const x=gx*roadGap+55,y=gy*roadGap+55;const w=190+(seed%85),d=175+((seed>>>7)%90),h=145+((seed>>>13)%215);const hue=['#26384f','#263448','#3a314d','#273e48'][seed%4];box3(x,y,w,d,h,hue, '#1a2638');if(seed%4===0){const p=project(x+w*.5,y+d*.5,h+8);ctx.fillStyle='#ff3657';ctx.shadowColor='#ff3657';ctx.shadowBlur=12;ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}if(seed%3===0){const p=project(x-14,y+d*.5);ctx.fillStyle='#1b2733';ctx.fillRect(p.x-2,p.y-12,4,12);ctx.fillStyle='#f7c76b';ctx.fillRect(p.x-4,p.y-15,8,4);}}}
 function drawTree(x,y){const p=project(x,y);ctx.fillStyle='#15252c';ctx.fillRect(p.x-2,p.y-13,4,13);ctx.fillStyle='#1c665c';ctx.beginPath();ctx.arc(p.x,p.y-17,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2c8c73';ctx.beginPath();ctx.arc(p.x-4,p.y-21,5,0,Math.PI*2);ctx.fill();}
 function drawCar(x,y,color,angle=0,scale=1){const p=project(x,y);ctx.save();ctx.translate(p.x,p.y);ctx.rotate(angle*.3);ctx.scale(scale,scale);ctx.fillStyle='#070b12aa';ctx.beginPath();ctx.ellipse(0,2,19,10,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(-18,-7);ctx.lineTo(-12,-15);ctx.lineTo(10,-15);ctx.lineTo(18,-7);ctx.lineTo(16,6);ctx.lineTo(-16,6);ctx.closePath();ctx.fill();ctx.fillStyle='#9ad5e2';ctx.fillRect(-8,-13,13,6);ctx.fillStyle='#ff4b5f';ctx.fillRect(-17,2,4,3);ctx.fillRect(13,2,4,3);ctx.restore();}
 function drawNpc(x,y,i,companion=false){const p=project(x,y);const bob=Math.sin(state.npcT+i*1.7)*.65;ctx.fillStyle='#070b12aa';ctx.beginPath();ctx.ellipse(p.x,p.y,7,2.5,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=companion?'#42dce8':['#e7b98b','#d5dce8','#9fcae0','#d7a4b9'][i%4];ctx.fillRect(p.x-4,p.y-13+bob,8,11);ctx.fillStyle='#d7c5ad';ctx.beginPath();ctx.arc(p.x,p.y-16+bob,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#202938';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(p.x-2,p.y-3+bob);ctx.lineTo(p.x-3,p.y+1);ctx.moveTo(p.x+2,p.y-3+bob);ctx.lineTo(p.x+3,p.y+1);ctx.stroke();if(companion){ctx.fillStyle='#42dce8';ctx.font='bold 9px system-ui';ctx.textAlign='center';ctx.fillText('ALLY',p.x,p.y-25);}}
@@ -128,7 +129,7 @@ function render3DAvatar(){
   avatarRoot.visible=!state.car&&state.cam!==1;
   if(avatarRoot.visible){
     // Keep the feet on the projected ground point; turn around the upright Y axis.
-    avatarRoot.position.set(p.x-width/2,height/2-p.y+20,0);
+    avatarRoot.position.set(p.x-width/2,height/2-p.y,0);
     avatarRoot.rotation.set(0,-state.angle,0);
     const moving=Math.min(1,Math.hypot(state.vx,state.vy)/48);
     walkClock+=Math.min(.12,Math.hypot(state.vx,state.vy)*.0009);
