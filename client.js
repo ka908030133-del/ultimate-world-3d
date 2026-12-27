@@ -49,6 +49,17 @@ let THREE = null, avatarRenderer = null, avatarScene = null, avatarCamera = null
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const hash = (x,y)=>{let n=(x*374761393+y*668265263)|0;n=(n^(n>>>13))*1274126177;return (n^(n>>>16))>>>0;};
 const roadGap = 360, blockSize = 250;
+
+// Solid building footprints: keep KUZE on the streets instead of walking through walls.
+function blockedByBuilding(x,y){
+  const gx=Math.floor(x/roadGap),gy=Math.floor(y/roadGap),radius=14;
+  for(let ix=gx-1;ix<=gx+1;ix++)for(let iy=gy-1;iy<=gy+1;iy++){
+    const seed=hash(ix,iy),bx=ix*roadGap+55,by=iy*roadGap+55;
+    const bw=190+(seed%85),bd=175+((seed>>>7)%90);
+    if(x>bx-radius&&x<bx+bw+radius&&y>by-radius&&y<by+bd+radius)return true;
+  }
+  return false;
+}
 function resize(){dpr=Math.min(devicePixelRatio||1,state.quality==='low'?1:1.5);width=innerWidth;height=innerHeight;canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);canvas.style.width=width+'px';canvas.style.height=height+'px';ctx.setTransform(dpr,0,0,dpr,0,0);mapCanvas.width=mapCanvas.height=220;}
 addEventListener('resize',()=>{resize();resizeAvatar3D();});resize();
 function project(x,y,z=0){const scale=Math.min(width,height)*0.00145;const dx=x-state.x,dy=y-state.y;return {x:width*.5+(dx-dy*.72)*scale,y:height*.53+(dx*.30+dy*.52-z)*scale};}
@@ -172,7 +183,10 @@ function update(dt){
     const tx=sx*max,ty=f*max;const response=inputLen>.04?11:7;
     const blend=1-Math.exp(-response*dt);state.vx+=(tx-state.vx)*blend;state.vy+=(ty-state.vy)*blend;
     if(inputLen<.04&&Math.abs(state.vx)+Math.abs(state.vy)<1.2){state.vx=0;state.vy=0;}
-    state.x+=state.vx*dt;state.y+=state.vy*dt;
+    const nextX=state.x+state.vx*dt,nextY=state.y+state.vy*dt;
+    // Resolve each axis independently so the player can slide along building walls.
+    if(!blockedByBuilding(nextX,state.y))state.x=nextX;else state.vx=0;
+    if(!blockedByBuilding(state.x,nextY))state.y=nextY;else state.vy=0;
     if(Math.hypot(state.vx,state.vy)>2.5){const target=Math.atan2(state.vx,-state.vy);let delta=((target-state.angle+Math.PI*3)%(Math.PI*2))-Math.PI;state.angle+=delta*(1-Math.exp(-13*dt));}
   }
   state.x=clamp(state.x,-2600,2600);state.y=clamp(state.y,-2600,2600);
