@@ -5,6 +5,36 @@ const mapCanvas = document.querySelector('#map');
 const mapCtx = mapCanvas.getContext('2d');
 const $ = (id) => document.getElementById(id);
 const state = { x: 0, y: 0, vx: 0, vy: 0, angle: 0, cash: 1500000, cam: 3, car: false, carX: 110, carY: -40, speed: 0, jump: 0, time: 'day', quality: 'medium', mission: 0, sound: true, crouch: false, trainT: 0, npcT: 0, bank: 250000, sensitivity: 0.78 };
+
+// Local single-player save: restore progress and settings on the next visit.
+const SAVE_KEY='uw3d-save-v1';
+let saveClock=0;
+function loadSave(){
+  try{
+    const raw=localStorage.getItem(SAVE_KEY);if(!raw)return;
+    const s=JSON.parse(raw);if(!s||s.version!==1)return;
+    for(const k of ['x','y','cash','bank','mission','cam','sensitivity'])
+      if(Number.isFinite(s[k]))state[k]=s[k];
+    if(['day','sunset','night'].includes(s.time))state.time=s.time;
+    if(['low','medium','high'].includes(s.quality))state.quality=s.quality;
+    state.x=clamp(state.x,-2600,2600);state.y=clamp(state.y,-2600,2600);
+    state.cash=Math.max(0,state.cash);state.bank=Math.max(0,state.bank);
+    state.mission=clamp(Math.floor(state.mission),0,2);
+    state.cam=[1,2,3].includes(state.cam)?state.cam:3;
+    state.sensitivity=clamp(state.sensitivity,.45,1.25);
+  }catch{}
+}
+function saveGame(){
+  try{
+    localStorage.setItem(SAVE_KEY,JSON.stringify({
+      version:1,x:state.x,y:state.y,cash:state.cash,bank:state.bank,
+      mission:state.mission,cam:state.cam,time:state.time,
+      quality:state.quality,sensitivity:state.sensitivity
+    }));
+    const hint=$('hint');if(hint&&!$('settingsPanel').classList.contains('open'))hint.textContent='GAME SAVED · PROGRESS STORED';
+  }catch{}
+}
+loadSave();
 const keys = new Set();
 const touch = { x: 0, y: 0, active: false, sprint: false };
 let last = 0, width = 0, height = 0, dpr = 1, gameReady = false;
@@ -140,7 +170,7 @@ function update(dt){
   state.x=clamp(state.x,-2600,2600);state.y=clamp(state.y,-2600,2600);state.carX+=Math.sin(.22)*dt*4;state.trainT+=dt;state.npcT+=dt*5;state.jump=Math.max(0,state.jump-dt*100);
   $('hpText').textContent='HP 100/100';$('spText').textContent='SP '+Math.max(0,Math.round(100-(running?35:0)))+'/100';$('spFill').style.width=(running?'65%':'100%');
 }
-function loop(t){const dt=Math.min(.04,(t-last)/1000||0);last=t;if(gameReady)update(dt);drawWorld();drawMap();render3DAvatar();requestAnimationFrame(loop);}requestAnimationFrame(loop);
+function loop(t){const dt=Math.min(.04,(t-last)/1000||0);last=t;if(gameReady)update(dt);saveClock+=dt;if(saveClock>=8){saveClock=0;saveGame();}drawWorld();drawMap();render3DAvatar();requestAnimationFrame(loop);}requestAnimationFrame(loop);
 function setCam(n){state.cam=n;$('camMode').value=String(n);if($('camera'))$('camera').textContent=n===1?'①':n===2?'②':'③';$('hint').textContent=['','FIRST PERSON','SECOND PERSON','THIRD PERSON'][n]+' · WASD / ARROWS · E INTERACT';}
 function interact(){const shop=Math.hypot(state.x-250,state.y-220);const bank=Math.hypot(state.x+650,state.y-300);if(state.mission===0&&shop<300){state.mission=1;$('missionTitle').textContent='Reach the City Center';$('missionText').textContent='Checkpoint reached · Reward +100';state.cash+=100;}else if(state.mission===1&&Math.hypot(state.x-850,state.y+500)<300){state.mission=2;$('missionTitle').textContent='City Explorer';$('missionText').textContent='Mission complete · Reward +500';state.cash+=500;}else if(shop<170){openQuick('CITY SHOP','Welcome to the Neon District store.',[['Streetwear','Browse outfits in Wardrobe'],['Sneakers','Style collection'],['City Pass','Explore the district']]);}else if(bank<190){openQuick('KUZE BANK','Account overview.',[['Wallet',state.cash.toLocaleString('en-US')],['Savings',state.bank.toLocaleString('en-US')],['Transfer','Bank services available']]);}else{$('missionText').textContent='Follow the gold marker or explore the city.';}$('cash').textContent=state.cash.toLocaleString('en-US');}
 function toggleCar(){if(!state.car){if(Math.hypot(state.x-state.carX,state.y-state.carY)<180){state.car=true;$('drive').textContent='EXIT';$('hint').textContent='DRIVING · STEER + ACCELERATE';}else{$('missionText').textContent='Move closer to the red sports car to enter.';}}else{state.car=false;state.carX=state.x+30;state.carY=state.y+20;$('drive').textContent='DRIVE';}}
@@ -162,4 +192,4 @@ addEventListener('keydown',e=>{keys.add(e.code);if(['Space','ArrowUp','ArrowDown
 const stick=$('stick'),nub=$('nub');function stickMove(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=(e.clientX-cx)/(r.width*.36),dy=(e.clientY-cy)/(r.height*.36);const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l;}const magnitude=Math.hypot(dx,dy);if(magnitude<.10){dx=dy=0;}else{const shaped=Math.pow((magnitude-.10)/.90,1.18);dx=dx/magnitude*shaped;dy=dy/magnitude*shaped;}touch.x=dx;touch.y=dy;nub.style.transform=`translate(${dx*26/state.sensitivity}px,${dy*26/state.sensitivity}px)`;}stick.onpointerdown=e=>{touch.active=true;stick.setPointerCapture(e.pointerId);stickMove(e);};stick.onpointermove=e=>{if(touch.active)stickMove(e);};stick.onpointerup=stick.onpointercancel=()=>{touch.active=false;touch.x=touch.y=0;nub.style.transform='';};
 // The single-player world is client-simulated; the room handshake provides availability and a stable game entry.
 const roomName=new URLSearchParams(location.search).get('room')||'neon-district';const proto=location.protocol==='https:'?'wss:':'ws:';let ws;function connect(){try{ws=new WebSocket(`${proto}//${location.host}/ws/${encodeURIComponent(roomName)}`);ws.onopen=()=>{let id=localStorage.getItem('uw3d-player');if(!id){id='kuze-'+Math.random().toString(36).slice(2,10);localStorage.setItem('uw3d-player',id);}ws.send(JSON.stringify({type:'join',playerId:id}));gameReady=true;$('hint').textContent='WASD / ARROWS · E INTERACT · C CAMERA';};ws.onclose=()=>{gameReady=true;};ws.onerror=()=>{gameReady=true;};}catch{gameReady=true;}}connect();
-setCam(3);$('cash').textContent=state.cash.toLocaleString('en-US');
+setCam(state.cam);$('cash').textContent=state.cash.toLocaleString('en-US');$('camMode').value=String(state.cam);$('time').value=state.time;$('quality').value=state.quality;$('sensitivity').value=String(state.sensitivity);$('missionTitle').textContent=state.mission===0?'Find the City Shop':state.mission===1?'Reach the City Center':'City Explorer';$('missionText').textContent=state.mission===2?'All current missions complete. Explore the city.':'Progress restored · Continue exploring';addEventListener('beforeunload',saveGame);
