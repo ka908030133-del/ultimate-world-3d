@@ -128,7 +128,7 @@ function render3DAvatar(){
   avatarRoot.visible=!state.car&&state.cam!==1;
   if(avatarRoot.visible){
     // Keep the feet on the projected ground point; turn around the upright Y axis.
-    avatarRoot.position.set(p.x-width/2,height/2-p.y,0);
+    avatarRoot.position.set(p.x-width/2,height/2-p.y+20,0);
     avatarRoot.rotation.set(0,-state.angle,0);
     const moving=Math.min(1,Math.hypot(state.vx,state.vy)/48);
     walkClock+=Math.min(.12,Math.hypot(state.vx,state.vy)*.0009);
