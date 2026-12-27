@@ -37,9 +37,10 @@ function saveGame(){
 loadSave();
 
 // World NPCs have stable world coordinates; one companion follows KUZE.
-const worldNpcs=Array.from({length:12},(_,i)=>{
-  const homeX=((i%4)-1.5)*175+90;
-  const homeY=(Math.floor(i/4)-1)*190-80;
+const worldNpcs=Array.from({length:16},(_,i)=>{
+  // Place pedestrians on sidewalks beside road lanes, never inside building footprints.
+  const homeX=((i%4)-1.5)*roadGap+(i%2? -22:22);
+  const homeY=(Math.floor(i/4)-1.5)*roadGap+26;
   return {x:homeX,y:homeY,homeX,homeY,vx:0,vy:0,phase:i*1.37,companion:false};
 });
 const keys = new Set();
@@ -140,16 +141,17 @@ function render3DAvatar(){
   avatarRoot.visible=!state.car&&state.cam!==1;
   if(avatarRoot.visible){
     // Keep the feet on the projected ground point; turn around the upright Y axis.
-    avatarRoot.position.set(p.x-width/2,height/2-p.y,0);
+    avatarRoot.position.set(p.x-width/2,height/2-p.y+21,0);
     avatarRoot.rotation.set(0,-state.angle,0);
     const moving=Math.min(1,Math.hypot(state.vx,state.vy)/48);
     walkClock+=Math.min(.12,Math.hypot(state.vx,state.vy)*.0009);
-    const swing=Math.sin(walkClock*2.4)*.52*moving;
+    const swing=Math.sin(walkClock*2.4)*.58*moving;
     const a=avatarRoot.userData;
+    avatarRoot.position.y+=Math.abs(Math.sin(walkClock*2.4))*.9*moving;
     a.legL.rotation.set(0,0,swing);
     a.legR.rotation.set(0,0,-swing);
-    a.armL.rotation.set(0,0,-swing*.72);
-    a.armR.rotation.set(0,0,swing*.72);
+    a.armL.rotation.set(0,0,-swing*.82);
+    a.armR.rotation.set(0,0,swing*.82);
   }
   avatarRenderer.render(avatarScene,avatarCamera);
   return true;
@@ -177,7 +179,11 @@ function update(dt){
   if(state.car){
     const steer=sx*state.sensitivity;state.speed=clamp(state.speed+(-f)*dt*190,-80,225);
     state.speed*=Math.pow(.985,dt*60);state.angle+=steer*dt*(1.65+Math.abs(state.speed)*.002);
-    state.x+=Math.sin(state.angle)*state.speed*dt;state.y-=Math.cos(state.angle)*state.speed*dt;
+    const carNextX=state.x+Math.sin(state.angle)*state.speed*dt;
+    const carNextY=state.y-Math.cos(state.angle)*state.speed*dt;
+    // Vehicles also respect solid buildings; a blocked car slows instead of clipping through walls.
+    if(!blockedByBuilding(carNextX,carNextY)){state.x=carNextX;state.y=carNextY;}
+    else{state.speed*=-.16;}
   }else{
     const max=(state.crouch?34:(running?132:82))*state.sensitivity;
     const tx=sx*max,ty=f*max;const response=inputLen>.04?11:7;
@@ -202,7 +208,7 @@ function update(dt){
     n.vy+=((dist>1?dy/dist*desired:0)-n.vy)*blend;
     n.x+=n.vx*dt;n.y+=n.vy*dt;
   });
-  state.carX+=Math.sin(.22)*dt*4;state.trainT+=dt;state.npcT+=dt*5;state.jump=Math.max(0,state.jump-dt*100);
+  state.carX+=Math.sin(.22)*dt*4;state.trainT+=dt;state.npcT+=dt*5;state.jump=Math.max(0,state.jump-dt*115);
   $('hpText').textContent='HP 100/100';$('spText').textContent='SP '+Math.max(0,Math.round(100-(running?35:0)))+'/100';$('spFill').style.width=(running?'65%':'100%');
 }
 function loop(t){const dt=Math.min(.04,(t-last)/1000||0);last=t;if(gameReady)update(dt);saveClock+=dt;if(saveClock>=8){saveClock=0;saveGame();}drawWorld();drawMap();render3DAvatar();requestAnimationFrame(loop);}requestAnimationFrame(loop);
